@@ -15,3 +15,7 @@ path = "aocl/lib.rs"
 [[bin]]
 name = "2026-01"
 path = "2026/01/day1.rs"
+
+[[bin]]
+name = "2026-02"
+path = "2026/02/day2.rs"

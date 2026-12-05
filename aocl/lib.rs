@@ -1,9 +1,12 @@
 //! Shared helpers for Rust solutions, mirroring the Python `aocl` package.
 
+use std::collections::hash_map::Iter;
 use std::fmt::Debug;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
+use std::collections::HashMap;
+use std::hash::Hash;
 
 /// Runs `solve` on an input file of the puzzle and compares the answer with `expected`.
 ///
@@ -50,4 +53,38 @@ fn input_dir(source: &str) -> PathBuf {
     };
     // file!() is relative to the crate root, so the root is needed to find inputs from any cwd.
     Path::new(env!("CARGO_MANIFEST_DIR")).join("input").join(year).join(day)
+}
+
+pub struct Counter<T> {
+    counter: HashMap<T, usize>
+}
+impl<T: Hash + Eq> Counter<T> {
+    /// Creates a new, empty counter.
+    pub fn new() -> Counter<T> {
+        Counter { counter: HashMap::new() }
+    }
+
+    /// Increments the count for a key and returns the new value.
+    pub fn inc(&mut self, key: T) -> usize {
+        let old = self.counter.entry(key).or_insert(0);
+        *old += 1;
+        *old
+    }
+
+    /// Gets the current count for a key. Will be 0 if no count added for that key.
+    pub fn get(&self, key: T) -> &usize {
+        self.counter.get(&key).unwrap_or(&0)
+    }
+
+    pub fn iter(&self) -> Iter<'_, T, usize> {
+        self.counter.iter()
+    }
+}
+
+impl<T: Hash + Eq> FromIterator<T> for Counter<T> {
+    fn from_iter<I: IntoIterator<Item=T>>(iter: I) -> Self {
+        let mut counter = Counter::new();
+        for item in iter { counter.inc(item); }
+        counter
+    }
 }
