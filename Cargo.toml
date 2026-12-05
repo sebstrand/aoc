@@ -1,0 +1,17 @@
+[package]
+name = "aoc"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+# Rust counterpart of the Python `aocl` package.
+[lib]
+name = "aocl"
+path = "aocl/lib.rs"
+
+# Solutions live next to the Python ones, so Cargo cannot discover them: add one entry per day.
+# Run with: cargo run --release --bin 2026-01
+[[bin]]
+name = "2026-01"
+path = "2026/01/day1.rs"
