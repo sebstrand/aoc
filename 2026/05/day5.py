@@ -1,5 +1,7 @@
 from aocl import *
 import math
+from PIL import Image, ImageShow
+import os, sys
 
 
 def solve(input_file, p1=True):
@@ -7,20 +9,36 @@ def solve(input_file, p1=True):
     return sum(try_buttons(buttons, 3 if p1 else math.inf))
 
 
-def try_buttons(buttons, max_presses):
+def try_buttons(buttons, max_presses, visualize=False):
+    img = Image.new('RGBA', (100, 100), (0, 0, 0, 255)) if visualize else None
+    out_dir = os.path.join(os.path.dirname(sys.argv[0]), 'out/')
+    os.makedirs(out_dir, exist_ok=True)
+    counter = 0
+
     seen = {0}
     starting_points = [(0, 0)]
+    last_frame = 0
+    if img:
+        img.save(os.path.join(out_dir, f'{counter}.png'))
+
     while True:
         try:
             display, presses = starting_points.pop(0)
         except IndexError: break
 
         for button in buttons:
+            counter += 1
             new_display = press_btn(button, display)
             if new_display not in seen:
                 seen.add(new_display)
+                if img:
+                    img.putpixel((new_display % 100, new_display // 100), (0, 255, 0, 255))
+                    img.save(os.path.join(out_dir, f'{counter}.png'))
+                    last_frame = counter
                 if presses + 1 < max_presses:
                     starting_points.append((new_display, presses + 1))
+            elif img:
+                os.symlink(f'{last_frame}.png', os.path.join(out_dir, f'{counter}.png'))
     return seen
 
 
