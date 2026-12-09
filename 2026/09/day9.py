@@ -60,13 +60,17 @@ def solve(input_file, p1=True):
 
 def partial_repair(mainboard, rows):
     cols = len(mainboard) // rows
+    partial = 0
     while True:
-        added = 0
+        partial = len(mainboard)
+        progress = False
         for y in range(rows):
             for x in range(cols):
                 pos_traces = mainboard[y, x]
                 old_len = len(pos_traces)
-                if old_len == 1: continue
+                if old_len == 1:
+                    partial -= 1
+                    continue
 
                 n = neighbors_2d(mainboard, (y, x), named=True, valid_only=False)
                 connect = {}
@@ -109,10 +113,12 @@ def partial_repair(mainboard, rows):
                     return False, False
                 elif len(pos_traces) < old_len:
                     mainboard[y, x] = pos_traces
-                    added += 1
-        if added == 0:
+                    progress = True
+                    if len(pos_traces) == 1:
+                        partial -= 1
+        if not progress or partial == 0:
             break
-    return True, False  # Todo: return fully repaired state
+    return True, partial == 0
 
 
 def print_board(mainboard, rows):
@@ -138,7 +144,7 @@ def print_time(mainboard, rows):
 
 
 def main():
-    _input_file = 'input'
+    _input_file = 'example'
     expected = {
         'input': (8151236441, None),
         'example': (290521, 662985),
