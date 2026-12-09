@@ -1,16 +1,24 @@
 from aocl import *
-import math
+import numpy as np
 
-DAMAGE = '.'
-V = '|'
-H = '-'
-OBSTRUCTION = '#'
-C_SE = 'F'
-C_SW = '7'
-C_NE = 'L'
-C_NW = 'J'
+# DAMAGE = '.'
+# V = '|'
+# H = '-'
+# OBSTRUCTION = '#'
+# C_SE = 'F'
+# C_SW = '7'
+# C_NE = 'L'
+# C_NW = 'J'
+OBSTRUCTION = 1
+DAMAGE = 2
+V = 4
+H = 8
+C_SE = 16
+C_SW = 32
+C_NE = 64
+C_NW = 128
 
-traces = {
+trace_map = {
     '.': DAMAGE,
     '|': V,
     '-': H,
@@ -34,33 +42,31 @@ times = {
 def solve(input_file, p1=True):
     lines = read_lines(input_file)
 
-    mainboard = {}
-    rows = len(lines)
-    for y, line in enumerate(lines):
-        for x, char in enumerate(line):
-            mainboard[y, x] = {V, H, C_NW, C_NE, C_SW, C_SE} if char == '.' else {traces[char]}
+    mainboard = gridify(lines, lambda t: trace_map[t])
+    print_board(mainboard)
 
+    mainboard[mainboard == DAMAGE] = V + H + C_NW + C_NE + C_SW + C_SE
     if p1:
-        repaired, _ = partial_repair(mainboard, rows)
+        repaired, _ = partial_repair(mainboard)
     else:
-        repaired = repair(mainboard, rows)
+        repaired = repair(mainboard)
         if repaired is None:
             return 0
-    return print_time(repaired, rows)
+    return print_time(repaired)
 
 
-def partial_repair(mainboard, rows):
-    cols = len(mainboard) // rows
-    new_board = mainboard.copy()
+def partial_repair(mainboard):
+    rows, cols = mainboard.shape
+    new_board = np.copy(mainboard)
 
     while True:
-        partial = len(new_board)
+        partial = rows * cols
         progress = False
 
         for y in range(rows):
             for x in range(cols):
-                pos_traces = new_board[y, x]
-                old_len = len(pos_traces)
+                traces = new_board[y, x]
+                old_len = traces.bit_count()
                 if old_len == 1:
                     partial -= 1
                     continue
@@ -70,61 +76,67 @@ def partial_repair(mainboard, rows):
                 n = neighbors_2d(new_board, (y, x), named=True, valid_only=False)
                 connect = {}
                 for d, neighbor in n.items():
-                    n_traces = set() if neighbor is None else neighbor[1]
-                    if neighbor is None or OBSTRUCTION in n_traces:
+                    n_traces = 0 if neighbor is None else neighbor[1]
+                    if neighbor is None or n_traces == OBSTRUCTION:
                         connect[d] = False
                     elif d == 'n':
-                        if {V, C_SW, C_SE}.isdisjoint(n_traces):
+                        if n_traces & (V + C_SW + C_SE) == 0:
                             connect[d] = False
-                        elif {H, C_NW, C_NE}.isdisjoint(n_traces):
+                        elif n_traces & (H + C_NW + C_NE) == 0:
                             connect[d] = True
                     elif d == 's':
-                        if {V, C_NW, C_NE}.isdisjoint(n_traces):
+                        if n_traces & (V + C_NW + C_NE) == 0:
                             connect[d] = False
-                        elif {H, C_SW, C_SE}.isdisjoint(n_traces):
+                        elif n_traces & (H + C_SW + C_SE) == 0:
                             connect[d] = True
                     elif d == 'w':
-                        if {H, C_NE, C_SE}.isdisjoint(n_traces):
+                        if n_traces & (H + C_NE + C_SE) == 0:
                             connect[d] = False
-                        elif {V, C_NW, C_SW}.isdisjoint(n_traces):
+                        elif n_traces & (V + C_NW + C_SW) == 0:
                             connect[d] = True
                     elif d == 'e':
-                        if {H, C_NW, C_SW}.isdisjoint(n_traces):
+                        if n_traces & (H + C_NW + C_SW) == 0:
                             connect[d] = False
-                        elif {V, C_NE, C_SE}.isdisjoint(n_traces):
+                        elif n_traces & (V + C_NE + C_SE) == 0:
                             connect[d] = True
 
                 if len(connect) == 0:
                     continue
 
-                new_traces = pos_traces.copy()
+                new_traces = traces
                 for d in 'nswe':
                     d_connect = connect.get(d, None)
                     if d_connect is None: continue
-                    method_name = 'intersection' if d_connect else 'difference'
-                    method = getattr(new_traces, method_name + '_update')
-                    if d == 'n': method({V, C_NW, C_NE})
-                    if d == 's': method({V, C_SW, C_SE})
-                    if d == 'w': method({H, C_NW, C_SW})
-                    if d == 'e': method({H, C_NE, C_SE})
+                    if d_connect:
+                        # method_name = 'intersection' if d_connect else 'difference'
+                        if d == 'n': new_traces &= (V + C_NW + C_NE)
+                        if d == 's': new_traces &= (V + C_SW + C_SE)
+                        if d == 'w': new_traces &= (H + C_NW + C_SW)
+                        if d == 'e': new_traces &= (H + C_NE + C_SE)
+                    else:
+                        if d == 'n': new_traces &= ~(V + C_NW + C_NE)
+                        if d == 's': new_traces &= ~(V + C_SW + C_SE)
+                        if d == 'w': new_traces &= ~(H + C_NW + C_SW)
+                        if d == 'e': new_traces &= ~(H + C_NE + C_SE)
 
-                if len(new_traces) == 0:
-                    return None, False
-                elif len(new_traces) < old_len:
-                    new_board[y, x] = new_traces
-                    progress = True
+                if new_traces != traces:
+                    if new_traces == 0:
+                        return None, False
+                    else:
+                        new_board[y, x] = new_traces
+                        progress = True
 
         if not progress:
             return new_board, partial == 0
 
 
-def repair(mainboard, rows):
-    new_board, complete = partial_repair(mainboard, rows)
+def repair(mainboard):
+    new_board, complete = partial_repair(mainboard)
     if not new_board:
         print('==== NOPE ====')
         return None
 
-    print_board(new_board, rows)
+    print_board(new_board)
     print()
     if complete: return new_board
 
@@ -139,37 +151,36 @@ def repair(mainboard, rows):
     for trace in pos_traces:
         new_board[pos] = {trace}
         print('try', pos, trace, 'out of', pos_traces)
-        repaired = repair(new_board, rows)
+        repaired = repair(new_board)
         if repaired:
             print('yes', pos, trace)
             return repaired
     return None
 
 
-def print_board(mainboard, rows):
-    inv_tiles = {v: k for k, v in traces.items()}
-    cols = len(mainboard) // rows
+def print_board(mainboard):
+    inv_tiles = {v: k for k, v in trace_map.items()}
+    rows, cols = mainboard.shape
     for y in range(rows):
         for x in range(cols):
-            trace = mainboard[y, x]
-            print(inv_tiles[next(iter(trace))] if len(trace) == 1 else '.', end='')
+            trace = inv_tiles.get(mainboard[y, x], '.')
+            print(trace, end='')
         print()
 
 
-def print_time(mainboard, rows):
-    cols = len(mainboard) // rows
+def print_time(mainboard):
+    rows, cols = mainboard.shape
     time = 0
     for y in range(rows):
         for x in range(cols):
+            pos_factor = 1 + y + 1000 * x
             trace = mainboard[y, x]
-            if len(trace) == 1:
-                pos_factor = 1 + y + 1000 * x
-                time += pos_factor * times.get(next(iter(trace)), 0)
+            time += pos_factor * times.get(trace, 0)
     return time
 
 
 def main():
-    _input_file = 'example'
+    _input_file = 'input'
     expected = {
         'input': (8151236441, None),  # 8870749437 too high
         'example': (290521, 662985),
