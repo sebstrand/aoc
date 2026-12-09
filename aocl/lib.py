@@ -230,14 +230,17 @@ def neighbors_2d(grid, pos, named=False, valid_only=False):
         n0, n1, n2, n3 = 0, 1, 2, 3
         n = [None, None, None, None]
 
+    use_key = isinstance(grid, dict)
+    cols = max(x for _, x in grid.keys()) + 1 if use_key else len(grid[0])
+    rows = len(grid) // cols if use_key else len(grid)
     if r > 0:
-        n[n0] = ((r-1, c), grid[r-1][c])
-    if r < len(grid) - 1:
-        n[n1] = ((r+1, c), grid[r+1][c])
+        n[n0] = ((r-1, c), grid[r-1, c] if use_key else grid[r-1][c])
+    if r < rows - 1:
+        n[n1] = ((r+1, c), grid[r+1, c] if use_key else grid[r+1][c])
     if c > 0:
-        n[n2] = ((r, c-1), grid[r][c-1])
-    if c < len(grid[0]) - 1:
-        n[n3] = ((r, c+1), grid[r][c+1])
+        n[n2] = ((r, c-1), grid[r, c-1] if use_key else grid[r][c-1])
+    if c < cols - 1:
+        n[n3] = ((r, c+1), grid[r, c+1] if use_key else grid[r][c+1])
 
     if valid_only:
         if named:
