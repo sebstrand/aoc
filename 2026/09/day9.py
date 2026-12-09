@@ -127,35 +127,74 @@ def partial_repair(mainboard):
                         progress = True
 
         if not progress:
-            return new_board, partial == 0
+            complete = (partial == 0) and is_complete_circuit(new_board)
+            return new_board, complete
 
 
 def repair(mainboard):
     new_board, complete = partial_repair(mainboard)
-    if not new_board:
-        print('==== NOPE ====')
+    if new_board is None:
+        print('==== PARTIAL REPAIR FAILED :( ====')
         return None
 
     print_board(new_board)
-    print()
     if complete: return new_board
 
-    undecided = sorted((len(item[1]), item) for item in new_board.items() if len(item[1]) > 1)
-    print(undecided)
-    pos, pos_traces = undecided[0][1]
-    print('picked', pos)
+    undecided = np.where(np.bitwise_count(new_board) > 1)
+    if len(undecided[0]) == 0:
+        return new_board if complete else None
 
-    if len(pos_traces) == 1:
-        return new_board
+    # print(list((int(y), int(x)) for y, x in zip(*undecided)))
+    pos = undecided[0][0], undecided[1][0]
+    pos_traces = mainboard[pos]
+    # print('picked', pos, pos_traces)
 
-    for trace in pos_traces:
-        new_board[pos] = {trace}
-        print('try', pos, trace, 'out of', pos_traces)
+    for trace in (V, H, C_NW, C_NE, C_SW, C_SE):
+        if pos_traces & trace == 0:
+            continue
+        new_board[pos] = trace
         repaired = repair(new_board)
-        if repaired:
-            print('yes', pos, trace)
+        if repaired is not None:
             return repaired
     return None
+
+
+def is_complete_circuit(mainboard):
+    traces = np.where(mainboard != OBSTRUCTION)
+    unobstructed = len(traces[0])
+    if unobstructed == 0: return False
+
+    first = traces[0][0], traces[0][1]
+
+    seen = set()
+    pos = first
+    while True:
+        seen.add(pos)
+
+        trace = mainboard[pos]
+        y, x = pos
+        if trace == V:
+            a, b = (y - 1, x), (y + 1, x)
+        elif trace == H:
+            a, b = (y, x - 1), (y, x + 1)
+        elif trace == C_NW:
+            a, b = (y - 1, x), (y, x - 1)
+        elif trace == C_NE:
+            a, b = (y - 1, x), (y, x + 1)
+        elif trace == C_SW:
+            a, b = (y + 1, x), (y, x - 1)
+        elif trace == C_SE:
+            a, b = (y + 1, x), (y, x + 1)
+        else:
+            assert False
+
+        if a in seen:
+            if b in seen: break
+            else: pos = b
+        else:
+            pos = a
+
+    return len(seen) == unobstructed
 
 
 def print_board(mainboard):
@@ -166,6 +205,7 @@ def print_board(mainboard):
             trace = inv_tiles.get(mainboard[y, x], '.')
             print(trace, end='')
         print()
+    print()
 
 
 def print_time(mainboard):
@@ -180,7 +220,7 @@ def print_time(mainboard):
 
 
 def main():
-    _input_file = 'input'
+    _input_file = 'example'
     expected = {
         'input': (8151236441, None),  # 8870749437 too high
         'example': (290521, 662985),
