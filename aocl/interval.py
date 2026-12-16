@@ -21,6 +21,13 @@ class Intervals:
         self._intervals = []
         self._dirty = False
 
+    def copy(self):
+        copy = Intervals()
+        self._clean()
+        for start, end in self._intervals:
+            copy.add(start, end)
+        return copy
+
     @property
     def min(self):
         if len(self._intervals) == 0: return -math.inf
@@ -41,17 +48,23 @@ class Intervals:
     @property
     def intervals(self):
         self._clean()
-        return self._intervals
+        return tuple(self._intervals)
 
     def add(self, start, end):
-        if end < start or end - start == math.inf: return
+        if end < start or end - start == math.inf: return self
 
         self._intervals.append((start, end))
         self._dirty = True
         return self
 
+    def add_from(self, source):
+        iterable = source.intervals if isinstance(source, Intervals) else source
+        for start, end in iterable:
+            self.add(start, end)
+
     def remove(self, start, end):
-        if end < self.min: return  # Nothing to do
+        if end < self.min: return self  # Nothing to do
+        if start > self.max: return self  # Nothing to do
 
         self._clean()
         intervals = []
@@ -83,19 +96,26 @@ class Intervals:
     def _clean(self):
         if not self._dirty: return
 
-        seen_x = -math.inf
         intervals = []
-        for i, interval in enumerate(sorted(self._intervals)):
-            x_start, x_end = interval
-            if x_end > seen_x:
-                if x_start <= seen_x:
-                    x_start = seen_x + 1
-                    if x_start <= x_end:
-                        previous_interval = intervals[-1]
-                        intervals[-1] = previous_interval[0], x_end
-                else:
-                    intervals.append(interval)
-                seen_x = x_end
+        last_start, last_end = None, None
+        for i, (start, end) in enumerate(sorted(self._intervals)):
+            if end < start:
+                continue
+            elif last_end is None:
+                last_start, last_end = start, end
+                continue
+            elif end <= last_end:
+                continue
+
+            if start > last_end + 1:
+                # Hole found
+                intervals.append((last_start, last_end))
+                last_start, last_end = start, end
+            else:
+                last_end = max(end, last_end)
+
+        if last_start is not None:
+            intervals.append((last_start, last_end))
 
         self._intervals = intervals
         self._dirty = False
@@ -106,7 +126,7 @@ class Intervals:
 
     def __len__(self):
         self._clean()
-        return sum(r[1] - r[0] + 1 for r in self._intervals)
+        return sum(e - s + 1 for s, e in self._intervals)
 
     def __str__(self):
         self._clean()
