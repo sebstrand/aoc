@@ -104,20 +104,13 @@ def partial_repair(mainboard):
                     continue
 
                 new_traces = traces
-                for d in 'nswe':
-                    d_connect = connect.get(d, None)
-                    if d_connect is None: continue
-                    if d_connect:
-                        # method_name = 'intersection' if d_connect else 'difference'
-                        if d == 'n': new_traces &= (V + C_NW + C_NE)
-                        if d == 's': new_traces &= (V + C_SW + C_SE)
-                        if d == 'w': new_traces &= (H + C_NW + C_SW)
-                        if d == 'e': new_traces &= (H + C_NE + C_SE)
-                    else:
-                        if d == 'n': new_traces &= ~(V + C_NW + C_NE)
-                        if d == 's': new_traces &= ~(V + C_SW + C_SE)
-                        if d == 'w': new_traces &= ~(H + C_NW + C_SW)
-                        if d == 'e': new_traces &= ~(H + C_NE + C_SE)
+                for d, d_connect in connect.items():
+                    combo = 0
+                    if d == 'n': combo += (V + C_NW + C_NE)
+                    elif d == 's': combo += (V + C_SW + C_SE)
+                    elif d == 'w': combo += (H + C_NW + C_SW)
+                    elif d == 'e': combo += (H + C_NE + C_SE)
+                    new_traces &= (combo if d_connect else ~combo)
 
                 if new_traces != traces:
                     if new_traces == 0:
@@ -227,8 +220,8 @@ def main():
         'example2': (1853455, 2663193),
     }[_input_file]
 
-    # run(__file__, solve, _input_file, expected[0], p1=True)
-    run(__file__, solve, _input_file, expected[1], p1=False)
+    run(__file__, solve, _input_file, expected[0], p1=True)
+    # run(__file__, solve, _input_file, expected[1], p1=False)
 
 
 if __name__ == '__main__':
