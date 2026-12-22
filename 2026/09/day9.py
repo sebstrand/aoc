@@ -1,5 +1,8 @@
 from aocl import *
 import numpy as np
+from collections import deque
+import sys
+sys.setrecursionlimit(1000)
 
 # DAMAGE = '.'
 # V = '|'
@@ -49,9 +52,16 @@ def solve(input_file, p1=True):
     if p1:
         repaired, _ = partial_repair(mainboard)
     else:
+        repaired, _ = partial_repair(mainboard)
+        print('Starting point:')
+        print_board(repaired)
+        circuits = find_circuits(repaired)
+        return 0
+
         repaired = repair(mainboard)
         if repaired is None:
             return 0
+        print_board(repaired)
     return print_time(repaired)
 
 
@@ -127,20 +137,48 @@ def partial_repair(mainboard):
 def repair(mainboard):
     new_board, complete = partial_repair(mainboard)
     if new_board is None:
-        print('==== PARTIAL REPAIR FAILED :( ====')
         return None
 
-    print_board(new_board)
     if complete: return new_board
 
-    undecided = np.where(np.bitwise_count(new_board) > 1)
-    if len(undecided[0]) == 0:
-        return new_board if complete else None
+    num_possible_traces = np.bitwise_count(new_board)
+    undecided = np.where(num_possible_traces > 1)
+    if len(undecided[0]) == 0: return None
+
+    rows, cols = num_possible_traces.shape
+    row_possible_traces = sorted(filter(
+        lambda v: v[0] > rows,
+        zip(num_possible_traces.sum(axis=1), range(rows))
+    ))
+    col_possible_traces = sorted(filter(
+        lambda v: v[0] > cols,
+        zip(num_possible_traces.sum(axis=0), range(cols))
+    ))
+    row, col = None, None
+    if row_possible_traces[0][0] <= col_possible_traces[0][0]:
+        row = row_possible_traces[0][1]
+        for _, col in col_possible_traces:
+            if num_possible_traces[row, col] > 1:
+                break
+    else:
+        col = col_possible_traces[0][1]
+        for _, row in row_possible_traces:
+            if num_possible_traces[row, col] > 1:
+                break
+
+    assert row is not None
+    assert col is not None
+    pos = (row, col)
+    if num_possible_traces[pos] <= 1:
+        print('unpossible')
+        assert False
 
     # print(list((int(y), int(x)) for y, x in zip(*undecided)))
-    pos = undecided[0][0], undecided[1][0]
+    # pos = undecided[0][0], undecided[1][0]
     pos_traces = mainboard[pos]
     # print('picked', pos, pos_traces)
+    print_board(new_board, pos)
+    print()
 
     for trace in (V, H, C_NW, C_NE, C_SW, C_SE):
         if pos_traces & trace == 0:
@@ -158,10 +196,15 @@ def is_complete_circuit(mainboard):
     if unobstructed == 0: return False
 
     first = traces[0][0], traces[0][1]
+    seen = follow_circuit(mainboard, first)
+    return len(seen) == unobstructed
 
+
+def follow_circuit(mainboard, start):
     seen = set()
-    pos = first
-    while True:
+    next_pos = deque((start,))
+    while len(next_pos):
+        pos = next_pos.popleft()
         seen.add(pos)
 
         trace = mainboard[pos]
@@ -179,23 +222,37 @@ def is_complete_circuit(mainboard):
         elif trace == C_SE:
             a, b = (y + 1, x), (y, x + 1)
         else:
-            assert False
+            break
 
-        if a in seen:
-            if b in seen: break
-            else: pos = b
-        else:
-            pos = a
-
-    return len(seen) == unobstructed
+        if a not in seen and mainboard[a].bit_count() == 1: next_pos.append(a)
+        if b not in seen and mainboard[b].bit_count() == 1: next_pos.append(b)
+    return seen
 
 
-def print_board(mainboard):
+def find_circuits(mainboard):
+    traces = np.where(mainboard != OBSTRUCTION)
+    circuits = np.zeros_like(mainboard)
+    circuits[np.where(mainboard == OBSTRUCTION)] = -1
+
+    circuit_id = 0
+    for y, x in zip(*traces):
+        if circuits[y, x] != 0: continue
+        trace = mainboard[y, x]
+        if trace != DAMAGE and trace.bit_count() == 1:
+            circuit_id += 1
+            for seen in follow_circuit(mainboard, (y, x)):
+                circuits[seen] = circuit_id
+    return circuits
+
+
+def print_board(mainboard, mark_pos=None):
     inv_tiles = {v: k for k, v in trace_map.items()}
     rows, cols = mainboard.shape
     for y in range(rows):
         for x in range(cols):
+            mark = (mark_pos == (y, x))
             trace = inv_tiles.get(mainboard[y, x], '.')
+            if mark: trace = term_effect(trace, Terminal.REVERSE, Terminal.B_CYAN)
             print(trace, end='')
         print()
     print()
@@ -213,15 +270,15 @@ def print_time(mainboard):
 
 
 def main():
-    _input_file = 'example'
+    _input_file = 'example2'
     expected = {
         'input': (8151236441, None),  # 8870749437 too high
         'example': (290521, 662985),
         'example2': (1853455, 2663193),
     }[_input_file]
 
-    run(__file__, solve, _input_file, expected[0], p1=True)
-    # run(__file__, solve, _input_file, expected[1], p1=False)
+    # run(__file__, solve, _input_file, expected[0], p1=True)
+    run(__file__, solve, _input_file, expected[1], p1=False)
 
 
 if __name__ == '__main__':
